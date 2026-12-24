@@ -4,6 +4,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/), versionado co
 
 ## [Unreleased]
 
+## [0.11.0] — 2026-12-24
+
+### Changed
+
+- La raíz de worktrees por defecto es `<control>/.claude/worktrees` (antes una
+  carpeta hermana del repo). Los worktrees ya creados no se mueven.
+- Crear ramas y worktrees requiere confirmación.
+- Sin agentes en paralelo se ofrece trabajar sin worktree.
+- El documento de la rama es opcional y se guarda en `docs/commits/`. Los ya
+  existentes no se mueven.
+
+### Added
+
+- El hook verifica que la carpeta del worktree esté ignorada y la agrega a
+  `.gitignore` si falta.
+
+### Fixed
+
+- El modo sin worktree ahora permite crear ramas `fix`, `refactor` y `chore`.
+
 ## [0.10.2] — 2026-09-15
 
 ### Docs
@@ -303,6 +323,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/), versionado co
 - Skill `git` cubriendo start/finish/release/hotfix/status y operaciones básicas (add, push, pull, log, diff, stash, branch, checkout, merge, tag, undo, sync).
 - Rules empotradas: `rules/git-flow.md` (política del flujo) y `rules/feature-docs.md` (formato del doc al cerrar rama).
 
+[0.11.0]: #0110--2026-12-24
 [0.10.2]: #0102--2026-09-15
 [0.10.1]: #0101--2026-09-15
 [0.10.0]: #0100--2026-09-15

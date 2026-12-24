@@ -8,8 +8,8 @@ description: Gestiona worktrees de git y reparte trabajo en paralelo siguiendo e
 Gestiona los worktrees del repo y reparte tareas independientes en ramas
 paralelas, todas nacidas de `develop`.
 
-> **Fuente única de verdad:** `../../rules/git-flow.md` → secciones "Worktrees
-> (obligatorio)" y "Trabajo en paralelo". Este skill describe la operación; la
+> **Fuente única de verdad:** `../../rules/git-flow.md` → secciones "Worktrees"
+> y "Trabajo en paralelo". Este skill describe la operación; la
 > política vive en la rule.
 
 ## Idioma de salida
@@ -24,13 +24,13 @@ generado en ese idioma, incluyendo nombres de rama (kebab-case ASCII).
 | --- | --- |
 | **Worktree de control** | El repo principal. Queda parado en `develop`, no se editan archivos ahí y es el único lugar donde se cierran ramas |
 | **Worktree de rama** | Una copia de trabajo por rama, en `<worktreeRoot>/<tipo>-<slug>/` |
-| **`worktreeRoot`** | `git config gitflow-es.worktreeRoot`; default `<padre-del-repo>/<repo>-worktrees` |
+| **`worktreeRoot`** | `git config gitflow-es.worktreeRoot`; default `<control>/.claude/worktrees` (ignorado por git) |
 
 ## Uso
 
 ```
 /worktrees                        → Lista worktrees, ramas y cuál es el de control
-/worktrees nuevo <tipo> <desc>    → Crea una rama con su worktree (igual que /git start)
+/worktrees nuevo <tipo> <desc>    → Crea una rama con su worktree, previa confirmación
 /worktrees paralelo <tareas>      → Reparte N tareas independientes en N worktrees
 /worktrees cerrar <rama>          → Cierra una rama del lote (delega en /git finish)
 /worktrees limpiar                → Remueve worktrees terminados y corre prune
@@ -57,7 +57,11 @@ desde `develop`.
 > `CHANGELOG.md`, archivos de versión (`package.json`, `plugin.json`…), archivos
 > de traducciones, barrels/índices de exportación y configuración de rutas.
 
-Mostrar el reparto propuesto al usuario y confirmarlo antes de crear worktrees.
+Mostrar el reparto propuesto (tareas, ramas y rutas) y **esperar la confirmación
+del usuario** antes de crear cualquier worktree. Si queda una sola tarea, no hay
+paralelismo: ofrecer trabajar sin worktree (ver la rule).
+
+Preparar la raíz antes del primero (rule → "Preparar la raíz").
 
 ### 2. Actualizar la base UNA sola vez
 

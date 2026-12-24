@@ -6,13 +6,13 @@
 > translated** even when the language is `en` — downstream team tooling depends on
 > them.
 
-Al hacer el **finish de una rama**, Claude debe crear este archivo **automáticamente** como parte del flujo de `/git finish`, antes de ejecutar el merge.
-
-> Si el usuario invoca `/git finish` sin que exista el doc, Claude debe generarlo primero y pedir confirmación antes de continuar con el merge.
+El documento de la rama es **opcional**. En `/git finish`, Claude pregunta si se
+quiere y solo lo genera si el usuario acepta, antes del merge. Se guarda en
+`docs/commits/`.
 
 ```
 docs/
-└── <nombre-de-la-feature>/
+└── commits/
     └── <YYYY-MM-DD>-<nombre-de-la-feature>.md
 ```
 
@@ -59,11 +59,8 @@ Resumen de los cambios realizados.
 
 ## Cuándo se crea
 
-| Situación | Acción |
-|-----------|--------|
-| `/git finish` en rama `feature/*` | Claude genera el doc automáticamente antes del merge |
-| `/git finish` en rama `fix/*` | Claude genera el doc automáticamente antes del merge |
-| `/git finish` en rama `hotfix/*` | Claude genera el doc automáticamente antes del merge |
-| Rama `chore/*` o `refactor/*` sin cambios de lógica | Opcional — preguntar al usuario si desea generarlo |
+Solo cuando el usuario responde que sí, en cualquier tipo de rama. Conviene
+recomendarlo si hay cambios de lógica de negocio o pruebas manuales; si no, el
+`git log` y el CHANGELOG bastan.
 
-> El archivo debe crearse y confirmarse con el usuario **antes** de ejecutar el finish de la rama.
+El archivo se revisa con el usuario y se commitea en la rama **antes** del finish.
