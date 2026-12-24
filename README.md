@@ -6,7 +6,7 @@
 
 Marketplace personal de plugins de Claude Code. Por ahora contiene uno:
 
-**`gitflow-es`** — plugin de **Git Flow para Claude Code** con idioma configurable (Español / English). Gestiona ramas, commits, releases y hotfixes siguiendo el modelo GitFlow, reforzado con hooks de seguridad, worktrees obligatorios, registro de tiempos por rama y subagentes que generan documentación, mensajes de commit y changelogs a partir del histórico git real.
+**`gitflow-es`** — plugin de **Git Flow para Claude Code** con idioma configurable (Español / English). Gestiona ramas, commits, releases y hotfixes siguiendo el modelo GitFlow, reforzado con hooks de seguridad, worktrees opcionales en `.claude/worktrees/`, registro de tiempos por rama y subagentes que generan documentación, mensajes de commit y changelogs a partir del histórico git real.
 
 El [ROADMAP](./ROADMAP.md) lista las features candidatas para próximas versiones, con diseño técnico y casos borde de cada una. El [CHANGELOG](./CHANGELOG.md) registra lo que entró en cada versión.
 
@@ -15,10 +15,10 @@ El [ROADMAP](./ROADMAP.md) lista las features candidatas para próximas versione
 - **Skill `git`** — ciclo de vida completo de ramas: `start`, `finish`, `release`, `hotfix`, `status` y operaciones básicas (add, push, pull, log, diff, stash, branch, checkout, merge, tag, undo, sync).
 - **Skill `commit`** — genera y aplica commits siguiendo Conventional Commits, analizando el diff staged real.
 - **Skill `branch-name-suggester`** — propone 2-3 nombres de rama en kebab-case con el prefijo GitFlow correcto.
-- **Skill `worktrees`** — una rama, un worktree: crea, lista y limpia worktrees, y reparte tareas independientes en paralelo desde `develop`.
+- **Skill `worktrees`** — crea, lista y limpia worktrees, y reparte tareas independientes en paralelo desde `develop`.
 - **Skill `tiempos`** — registro de tiempos por rama: separa trabajo, pruebas, espera de aprobación, espera del usuario e inactividad, valida los tiempos muertos con evidencia real y guarda una descripción corta de lo hecho.
 - **3 subagentes** (contexto aislado): `feature-doc-writer` (doc opcional de la rama), `commit-message-writer` (mensaje de commit desde el diff) y `release-notes-writer` (CHANGELOG agrupado por tipo Conventional).
-- **Hooks mecánicos**: `PreToolUse` (bloquea operaciones git peligrosas y avisa cuando no se sigue la política de worktrees), `PostToolUse` (pide el idioma tras `git flow init`), `SessionStart` (estado GitFlow y configuración pendiente) y el registro de tiempos enganchado a `SessionStart`, `UserPromptSubmit`, `Stop`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Notification` y `SessionEnd`.
+- **Hooks mecánicos**: `PreToolUse` (bloquea operaciones git peligrosas y avisa cuando no se sigue la política de worktrees y asegura que la carpeta del worktree esté en `.gitignore`), `PostToolUse` (pide el idioma tras `git flow init`), `SessionStart` (estado GitFlow y configuración pendiente) y el registro de tiempos enganchado a `SessionStart`, `UserPromptSubmit`, `Stop`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Notification` y `SessionEnd`.
 - **Idioma ES/EN configurable** — todo el texto generado (prosa, mensajes de commit, nombres de rama) sale en el idioma elegido.
 - **Rules empotradas** — política de ramas y formato de docs como fuente única de verdad.
 
@@ -164,7 +164,7 @@ Claude detecta el contexto automáticamente: puedes usar los subcomandos literal
 quiero arrancar una feature para el login con Google
 ```
 
-Propone 2-3 nombres (`feature/login-con-google`, …), confirma contigo y crea la rama en su worktree desde `develop` actualizado.
+Propone 2-3 nombres (`feature/login-con-google`, …), confirma contigo el nombre y el modo (con o sin worktree) y crea la rama desde `develop` actualizado.
 
 ### Hacer un commit (`commit` + `commit-message-writer`)
 
@@ -230,7 +230,9 @@ mi-repo/                         ← worktree de control (develop)
     └── chore-actualizar-deps/
 ```
 
-`/git start` hace todo el ciclo: actualiza la base en el control, crea rama y worktree en un comando, y te deja trabajando dentro. `/git finish` lo cierra en el orden correcto y **verifica** que haya cerrado de verdad.
+`/git start` hace todo el ciclo: pregunta el modo, actualiza la base y crea la rama (con su worktree, si lo elegiste). `/git finish` lo cierra en el orden correcto y **verifica** que haya cerrado de verdad.
+
+Antes de cada `git worktree add` dentro del repo, el hook comprueba que la carpeta esté ignorada. Si no lo está, la agrega a `.gitignore`, y bloquea la creación si no puede. Haz commit de ese cambio antes de cerrar la rama.
 
 ### Por qué el cierre tiene un orden obligatorio
 
@@ -250,7 +252,7 @@ Por eso el hook **bloquea** el primer caso, **avisa** en el segundo y `/git fini
 - **Creación:** con worktree, `git worktree add -b`; sin worktree, `git flow <tipo> start`, o `git switch -c` para `fix`, `refactor` y `chore`. `git checkout -b` queda fuera.
 - **Confirmación y modo:** nada se crea sin preguntar. Sin agentes en paralelo podés elegir trabajar sin worktree.
 - **`git stash` entre worktrees:** el working tree es de cada uno, pero `refs/stash` es global al repo — guardá y restaurá siempre en el mismo worktree.
-- Los avisos se apagan con `git config gitflow-es.worktrees off`.
+- Los avisos se apagan con `git config gitflow-es.worktrees off`; la comprobación de `.gitignore` sigue activa.
 
 ### Trabajo en paralelo
 
@@ -326,7 +328,7 @@ Con `gitflow-es.timeNotes=on` (default) se guarda la primera línea de cada prom
 | `git` | Ciclo de vida de ramas y commits GitFlow (start/finish/release/hotfix/status) + operaciones básicas. | Menciones de ramas, PRs, merges, releases, hotfixes, push, pull, stash, tags… aunque no se diga "gitflow". |
 | `commit` | Genera y aplica un commit Conventional analizando el diff staged. | "haz commit", "guarda los cambios", "registra esto", o cuando `git` delega el mensaje. |
 | `branch-name-suggester` | Propone 2-3 nombres de rama en kebab-case con prefijo GitFlow. | Al ir a crear una rama cuando el nombre no está definido, o desde `/git start`. |
-| `worktrees` | Gestiona worktrees (una rama, un worktree desde `develop`) y reparte tareas independientes en paralelo. | Menciones de worktrees, "varias tareas a la vez", paralelizar, o un trabajo descomponible en partes independientes. |
+| `worktrees` | Gestiona worktrees creados desde `develop` y reparte tareas independientes en paralelo. | Menciones de worktrees, "varias tareas a la vez", paralelizar, o un trabajo descomponible en partes independientes. |
 | `tiempos` | Reporta cuánto tardó cada rama y en qué se fue el tiempo. | Preguntas de cuánto tardó algo, reportes de tiempos, tiempos muertos; y desde `/git start` y `/git finish`. |
 
 Subagentes (se invocan automáticamente desde los skills, no por el usuario): **`feature-doc-writer`** (en `/git finish`), **`commit-message-writer`** (por `/commit`), **`release-notes-writer`** (en `/git release`).
