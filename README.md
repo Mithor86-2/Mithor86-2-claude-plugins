@@ -53,31 +53,25 @@ El [ROADMAP](./ROADMAP.md) lista las features candidatas para próximas versione
 
 ## Instalación
 
-### 1. Agregar el marketplace
+### 1. Agregar el marketplace e instalar
 
 Desde Claude Code, una sola vez por máquina:
 
 ```text
-/plugin marketplace add <url-o-path>
-```
-
-Opciones:
-
-- **GitHub público/privado:** `/plugin marketplace add Mithor86-2/Mithor86-2-claude-plugins`
-- **URL completa:** `/plugin marketplace add https://github.com/Mithor86-2/Mithor86-2-claude-plugins`
-- **Ruta local** (para desarrollo): `/plugin marketplace add /ruta/absoluta/a/Mithor86-2-claude-plugins`
-
-> Si el repo es privado, igual funciona siempre que tengas acceso y `git clone` (SSH o HTTPS) ande en tu terminal: Claude Code reutiliza las credenciales de git del sistema.
-
-### 2. Instalar el plugin
-
-```text
+/plugin marketplace add https://github.com/Mithor86-2/Mithor86-2-claude-plugins
 /plugin install gitflow-es@Mithor86-2
 ```
 
 Instala los 5 skills, los 3 subagentes, los hooks de seguridad, contexto y registro de tiempos, y las rules empotradas.
 
-### 3. Recargar y verificar
+Otras formas de agregar el marketplace:
+
+- **Atajo de GitHub:** `/plugin marketplace add Mithor86-2/Mithor86-2-claude-plugins`
+- **Ruta local** (para desarrollo): `/plugin marketplace add /ruta/absoluta/a/Mithor86-2-claude-plugins`
+
+> Si el repo es privado, igual funciona siempre que tengas acceso y `git clone` (SSH o HTTPS) ande en tu terminal: Claude Code reutiliza las credenciales de git del sistema.
+
+### 2. Recargar y verificar
 
 ```text
 /reload-plugins
@@ -86,7 +80,7 @@ Instala los 5 skills, los 3 subagentes, los hooks de seguridad, contexto y regis
 
 Deberías ver `gitflow-es` habilitado y un resumen tipo `5 skills · 3 agents · 8 hooks`. Si los hooks aparecen en `0`, corre `/doctor`.
 
-### 4. Probar
+### 3. Probar
 
 Abre Claude Code en un repo git cualquiera. Al iniciar deberías ver un bloque `## Estado GitFlow del repo` con la rama actual. Si el repo no está inicializado con `git flow init`, el bloque lo avisa y ofrece `/git init`.
 
