@@ -38,6 +38,9 @@ worktree desde una base que no es develop, hacer finish con el worktree de la
 rama todavía vivo, o editar archivos en el worktree de control. Los avisos
 informan; no detienen nada (`gitflow-es.worktrees off` los apaga).
 
+Antes de un `git worktree add` dentro del repo, verifica que la carpeta esté
+ignorada; si no lo está, la agrega al `.gitignore` y bloquea solo si no puede.
+
   Para Write/Edit/MultiEdit/NotebookEdit:
    12. Cualquier edición de archivo cuando la rama del repo que contiene el
        archivo es main o master (develop se permite — la excepción de commit
@@ -54,6 +57,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -502,6 +506,83 @@ def _parse_worktree_add(args: str):
     return new_branch, base
 
 
+def _worktree_add_target(args: str) -> Optional[Path]:
+    """Ruta destino de un `git worktree add`, o None si no se puede resolver."""
+    try:
+        tokens = shlex.split(args)
+    except ValueError:
+        return None
+    skip_next = False
+    for token in tokens:
+        if skip_next:
+            skip_next = False
+        elif token in ("-b", "-B", "--reason"):
+            skip_next = True
+        elif not token.startswith("-"):
+            if "$" in token or "`" in token:
+                return None  # Variables de shell: no se pueden expandir aquí.
+            return Path(token).expanduser().resolve()
+    return None
+
+
+def _is_ignored(repo: Path, relative: str) -> Optional[bool]:
+    """True/False según `git check-ignore`; None si git no pudo responder."""
+    result = subprocess.run(
+        ["git", "-C", str(repo), "check-ignore", "-q", relative + "/_probe"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=3,
+    )
+    return {0: True, 1: False}.get(result.returncode)
+
+
+def check_worktree_ignored(command: str, _branch: Optional[str]) -> None:
+    """
+    Antes de un `git worktree add` dentro del repo, confirma que la carpeta está
+    ignorada y, si no, la agrega al `.gitignore` del worktree de control. Si no
+    logra dejarla ignorada, bloquea la creación.
+
+    No depende de `gitflow-es.worktrees`: un worktree sin ignorar ensucia el
+    repo con cualquier política.
+    """
+    match = WORKTREE_ADD_RE.search(command)
+    if not match or _gitwt is None:
+        return
+    control = _gitwt.control_worktree()
+    if not control:
+        return
+    control = Path(control).resolve()
+
+    configured = _gitwt.config_get("worktreeRoot")
+    root = Path(configured or ".claude/worktrees").expanduser()
+    root = (root if root.is_absolute() else control / root).resolve()
+
+    target = _worktree_add_target(match.group("args"))
+    folder = root if target is None or root in target.parents else target
+    if control not in folder.parents:
+        return  # Fuera del repo: no hay nada que ignorar.
+
+    relative = folder.relative_to(control).as_posix()
+    if _is_ignored(control, relative) is not False:
+        return
+
+    gitignore = control / ".gitignore"
+    try:
+        content = gitignore.read_bytes() if gitignore.exists() else b""
+        separator = b"\n" if content and not content.endswith(b"\n") else b""
+        with gitignore.open("ab") as handle:
+            handle.write(separator + (relative + "/\n").encode("utf-8"))
+    except OSError:
+        pass  # La verificación de abajo decide.
+
+    if _is_ignored(control, relative) is not True:
+        block(
+            _t("wt_ignore_failed", path=relative),
+            hint=_t("wt_ignore_failed_hint", path=relative),
+        )
+    advise(_t("wt_ignore_added", path=relative))
+
+
 def check_worktree_base(command: str, _branch: Optional[str]) -> None:
     """
     Avisa cuando un worktree se crea desde una base que no es `develop`. La
@@ -543,6 +624,7 @@ BASH_CHECKS = [
     check_finish_with_live_worktree,
     check_branch_creation_without_worktree,
     check_worktree_base,
+    check_worktree_ignored,
 ]
 
 

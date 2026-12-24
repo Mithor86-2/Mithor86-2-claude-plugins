@@ -245,8 +245,8 @@ MESSAGES = {
         ),
         # --- sesión: worktrees y configuración (0.10.0) ---
         "sc_worktree_control": (
-            "- **Worktree de control** — aquí no se trabaja: crea la rama con "
-            "`/git start <tipo> <descripcion>` y trabaja en su worktree."
+            "- **Repo principal** — antes de cambiar archivos, usa "
+            "`/git start <tipo> <descripcion>`; pregunta si va con worktree o sin él."
         ),
         "sc_worktree_linked": "- **Worktree de trabajo:** `{path}`",
         "sc_worktrees_title": "- **Worktrees activos:** {count}",
@@ -256,7 +256,7 @@ MESSAGES = {
         "sc_config_ok": "- ✅ {item}",
         "sc_config_gitflow": "git-flow inicializado",
         "sc_config_lang": "idioma de salida (`gitflow-es.language`)",
-        "sc_config_worktree_root": "raíz de worktrees (`gitflow-es.worktreeRoot`)",
+        "sc_config_worktree_root": "raíz de worktrees (`gitflow-es.worktreeRoot`, default `.claude/worktrees`)",
         "sc_config_time": "registro de tiempos (`gitflow-es.timeTracking`)",
         "sc_config_action": (
             "**Acción sugerida:** ofrécele al usuario ejecutar `/git init` para "
@@ -286,11 +286,17 @@ MESSAGES = {
             "`git` hace todo eso con `/git finish`."
         ),
         "wt_advice_no_worktree": (
-            "⚠️ Aviso gitflow-es: la política del equipo es crear cada rama en su "
-            "propio worktree desde `develop` (`git worktree add -b <rama> <ruta> "
-            "develop`). Este comando la crea en el worktree actual. Si el usuario "
-            "no lo pidió explícitamente, propónle `/git start` en su lugar."
+            "⚠️ Aviso gitflow-es: esta rama se crea sin worktree. Solo es correcto "
+            "si el usuario eligió ese modo y no hay agentes en paralelo. Si no se "
+            "le preguntó, pregúntale antes de continuar."
         ),
+        "wt_ignore_added": (
+            "⚠️ gitflow-es: agregué `{path}/` al `.gitignore` del repo principal. "
+            "Avisa al usuario y pide confirmación para commitearlo: git-flow no "
+            "cierra ramas con cambios pendientes."
+        ),
+        "wt_ignore_failed": "Bloqueado: `{path}/` no está ignorada y no pude ignorarla.",
+        "wt_ignore_failed_hint": "Agrega `{path}/` al `.gitignore` y revisa reglas `!` que la incluyan.",
         "wt_advice_base_not_develop": (
             "⚠️ Aviso gitflow-es: el worktree se está creando desde `{base}` y la "
             "política es partir de `develop` (excepto `hotfix/`, que parte de "
@@ -519,8 +525,8 @@ MESSAGES = {
         ),
         # --- session: worktrees and configuration (0.10.0) ---
         "sc_worktree_control": (
-            "- **Control worktree** — no work happens here: create the branch with "
-            "`/git start <type> <description>` and work in its worktree."
+            "- **Main repo** — before changing files, run "
+            "`/git start <type> <description>`; ask whether to use a worktree."
         ),
         "sc_worktree_linked": "- **Working worktree:** `{path}`",
         "sc_worktrees_title": "- **Active worktrees:** {count}",
@@ -530,7 +536,7 @@ MESSAGES = {
         "sc_config_ok": "- ✅ {item}",
         "sc_config_gitflow": "git-flow initialized",
         "sc_config_lang": "output language (`gitflow-es.language`)",
-        "sc_config_worktree_root": "worktree root (`gitflow-es.worktreeRoot`)",
+        "sc_config_worktree_root": "worktree root (`gitflow-es.worktreeRoot`, default `.claude/worktrees`)",
         "sc_config_time": "time tracking (`gitflow-es.timeTracking`)",
         "sc_config_action": (
             "**Suggested action:** offer to run `/git init` so the plugin "
@@ -560,11 +566,17 @@ MESSAGES = {
             "all of that with `/git finish`."
         ),
         "wt_advice_no_worktree": (
-            "⚠️ gitflow-es notice: team policy is to create every branch in its own "
-            "worktree from `develop` (`git worktree add -b <branch> <path> "
-            "develop`). This command creates it in the current worktree. Unless "
-            "the user asked for that explicitly, offer `/git start` instead."
+            "⚠️ gitflow-es notice: this branch is being created without a worktree. "
+            "That is only right if the user chose that mode and no agents run in "
+            "parallel. If you have not asked, ask before continuing."
         ),
+        "wt_ignore_added": (
+            "⚠️ gitflow-es: I added `{path}/` to the main repo's `.gitignore`. "
+            "Tell the user and ask to commit it: git-flow will not finish "
+            "branches with pending changes."
+        ),
+        "wt_ignore_failed": "Blocked: `{path}/` is not ignored and I could not ignore it.",
+        "wt_ignore_failed_hint": "Add `{path}/` to `.gitignore` and check for `!` rules that include it.",
         "wt_advice_base_not_develop": (
             "⚠️ gitflow-es notice: the worktree is being created from `{base}`, but "
             "policy is to branch off `develop` (except `hotfix/`, which branches "

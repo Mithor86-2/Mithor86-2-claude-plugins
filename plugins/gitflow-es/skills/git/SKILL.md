@@ -121,7 +121,7 @@ detecta configuración incompleta.
    tiene commits, primero guiar al commit inicial.
 3. **Idioma** — preguntar `es` / `en` y guardar:
    `git config gitflow-es.language <lang>`.
-4. **Raíz de worktrees** — proponer el default (`<padre-del-repo>/<repo>-worktrees`)
+4. **Raíz de worktrees** — proponer el default (`<control>/.claude/worktrees`)
    y confirmarlo. Si el usuario elige otra ruta, guardarla con
    `git config gitflow-es.worktreeRoot <ruta>`; **si esa ruta queda dentro del
    repo, agregarla a `.gitignore`** en el mismo paso.
@@ -142,7 +142,7 @@ detecta configuración incompleta.
 | --- | --- | --- |
 | `gitflow-es.language` | `es` | Idioma de todo el texto generado |
 | `gitflow-es.scopes` | — | Lista de scopes válidos para Conventional Commits |
-| `gitflow-es.worktreeRoot` | `<padre-del-repo>/<repo>-worktrees` | Dónde se crean los worktrees |
+| `gitflow-es.worktreeRoot` | `<control>/.claude/worktrees` | Dónde se crean los worktrees |
 | `gitflow-es.timeTracking` | `on` | Registro de tiempos por rama |
 | `gitflow-es.timeNotes` | `on` | Descripción del trabajo (prompts + asuntos de commit) |
 | `gitflow-es.evidence` | `on` | Validación de tiempos muertos por `mtime` y commits |
@@ -160,8 +160,9 @@ Crea una rama desde la base correcta según el tipo.
 
 > **Obligatorio usar comandos git-flow** para los tipos que tienen soporte nativo.
 
-> **Modo worktree (default).** Cada rama nace en su propio worktree desde
-> `develop`. Ver `../../rules/git-flow.md` → "Worktrees (obligatorio)".
+> **El modo se pregunta, no se asume.** Sin agentes en paralelo, ofrecer
+> worktree o sin worktree; con paralelismo, un worktree por tarea. En ambos casos
+> no se crea nada sin confirmación. Ver `../../rules/git-flow.md` → "Worktrees".
 
 ### Flujo
 
@@ -171,23 +172,24 @@ Crea una rama desde la base correcta según el tipo.
    kebab-case que devuelva y confirma una con el usuario antes de crear la rama.
    El slug confirmado se reusa tal cual para la rama, la carpeta del worktree y
    el registro de tiempos.
-3. **Resolver la ruta del worktree**:
-   ```bash
-   git rev-parse --show-toplevel                  # raíz del worktree actual
-   git config --get gitflow-es.worktreeRoot       # vacío → default
-   ```
-   Default: `<padre-del-repo>/<nombre-del-repo>-worktrees/<tipo>-<slug>`.
-4. **Actualizar la base en el worktree de control** (nunca desde otro worktree):
+3. **Preguntar el modo y esperar respuesta** (puede ir en la misma pregunta que
+   confirma el nombre): worktree en `.claude/worktrees/<tipo>-<slug>` o sin
+   worktree. Si elige sin worktree, seguir "Modo sin worktree" de la rule y
+   saltar al paso 7.
+4. **Preparar la raíz** (rule → "Preparar la raíz"): crear la carpeta y
+   verificar que git la ignora. La ruta es `git config gitflow-es.worktreeRoot`
+   o, si está vacío, `<control>/.claude/worktrees`.
+5. **Actualizar la base en el worktree de control** (nunca desde otro worktree):
    ```bash
    git -C <control> pull --ff-only origin develop   # o main, si es hotfix
    ```
-5. **Crear rama + worktree** en un solo comando y confirmar el resultado:
+6. **Crear rama + worktree** en un solo comando:
    ```bash
    git worktree add -b <tipo>/<slug> "<ruta>" <base>
    ```
-6. **Registrar el inicio de la rama en el log de tiempos** con la descripción que
+7. **Registrar el inicio de la rama en el log de tiempos** con la descripción que
    dio el usuario (ver skill `tiempos`).
-7. Informar la ruta del worktree creado y **que el trabajo continúa ahí**.
+8. Informar la rama, el modo y la ruta donde continúa el trabajo.
 
 ### Tipos de ramas y comandos
 
@@ -200,15 +202,15 @@ Crea una rama desde la base correcta según el tipo.
 | `release`  | `develop`| `git worktree add -b release/<version> "<ruta>" develop`          |
 | `hotfix`   | `main`   | `git worktree add -b hotfix/<slug> "<ruta>" main`                 |
 
-> En **modo sin worktree** (solo si el usuario lo pide explícitamente) los tipos
-> con soporte nativo usan `git flow <tipo> start <nombre>` y el resto queda
-> bloqueado por política: `git checkout -b` y `git switch -c` nunca se usan.
+> En **modo sin worktree**: `git flow <tipo> start <nombre>` para `feature`,
+> `hotfix` y `release`; `git switch -c <tipo>/<slug> develop` para `fix`,
+> `refactor` y `chore`.
 
 ### Reglas
 
 - Siempre en **kebab-case**, sin espacios ni caracteres especiales (el skill `branch-name-suggester` aplica estas reglas y propone alternativas)
 - Máximo 50 caracteres en el nombre
-- **Nunca** usar `git checkout -b` ni `git switch -c` — la rama se crea con `git worktree add -b` o con `git flow <tipo> start`
+- **Nunca** usar `git checkout -b`; `git switch -c` solo en modo sin worktree para `fix`, `refactor` y `chore`
 - `hotfix/` es la **única** excepción de base (parte de `main`); cualquier otra base distinta de `develop` requiere pedido explícito del usuario
 
 ---
@@ -223,14 +225,16 @@ Cierra la rama actual fusionándola en su destino según GitFlow.
 
 1. Detectar la rama actual con `git branch --show-current`
 2. Listar los commits incluidos: `git log <base>..HEAD --oneline`
-3. **Generar la documentación de la rama** delegando al subagente `feature-doc-writer`:
-   - Obligatorio para ramas `feature/*`, `fix/*` y `hotfix/*`
-   - Opcional (preguntar al usuario) para `chore/*` y `refactor/*` sin cambios de lógica
-   - El subagente lee `git log <base>..HEAD` y `git diff <base>...HEAD` y produce el archivo `docs/<feature>/<YYYY-MM-DD>-<feature>.md` con el formato del equipo (definido en `../../rules/feature-docs.md`)
-   - Revisar la salida del subagente con el usuario antes de continuar — las secciones de "Pruebas manuales" siempre quedan en `⚠️` hasta validación humana
+3. **Preguntar si quiere el documento de la rama** (opcional; por defecto no se genera).
+   Recomendarlo solo si hay cambios de lógica de negocio o pruebas manuales que registrar.
+   - Si dice que sí, delegar al subagente `feature-doc-writer`, que lee `git log <base>..HEAD` y `git diff <base>...HEAD` y produce `docs/commits/<YYYY-MM-DD>-<feature>.md` (formato en `../../rules/feature-docs.md`)
+   - Revisar la salida con el usuario y commitearla en la rama antes del finish. Las "Pruebas manuales" quedan en `⚠️` hasta validación humana
+   - Si dice que no, seguir sin generar nada
 4. _(Opcional)_ Si el proyecto cuenta con un comando de pruebas (ej. `/run-tests`, `npm test`, `pytest`), puedes sugerirle al usuario ejecutarlo antes del finish. **No bloquear** el finish por esto: si el proyecto no tiene pruebas automatizadas, o el usuario prefiere omitirlas, continuar sin fricción.
 5. Mostrar resumen y pedir confirmación antes de fusionar
-6. **Cerrar la rama en modo worktree** — el orden importa y no es negociable:
+6. **Cerrar la rama.** Si no tiene worktree, omitir el `cd` y el
+   `git worktree remove` (ver "Modo sin worktree" en la rule). Con worktree, el
+   orden importa y no es negociable:
    ```bash
    # a. guardar el sha de la rama, para verificar después
    SHA=$(git rev-parse HEAD)
@@ -266,8 +270,9 @@ Cierra la rama actual fusionándola en su destino según GitFlow.
 
 ### Comandos por tipo de rama
 
-Todos se ejecutan **desde el worktree de control** y **con el worktree de la rama
-ya removido**.
+Con worktree, se ejecutan **desde el worktree de control** y **con el worktree de
+la rama ya removido**. Sin worktree, desde el repo principal (los merges
+manuales, con `develop` activo).
 
 | Tipo de rama | Comando (obligatorio)                                                    |
 | ------------ | ------------------------------------------------------------------------ |
@@ -310,10 +315,10 @@ Inicia el proceso formal de release siguiendo GitFlow.
    git config --get gitflow.prefix.versiontag   # vacío = git-flow tagueará "0.10.0"
    git config gitflow.prefix.versiontag v       # alinearlo si hace falta
    ```
-3. Crear la rama `release/<version>` en su worktree desde `develop`:
-   `git worktree add -b release/<version> "<ruta>" develop`
+3. Crear `release/<version>` desde `develop` siguiendo el flujo de `start`
+   (preguntar el modo y confirmar)
 4. Mostrar los commits incluidos desde el último tag (`git log <ultimo-tag>..develop --oneline`)
-5. Tareas de release dentro del worktree:
+5. Tareas de release en la rama (dentro de su worktree, si tiene):
    - Actualizar la versión en el archivo del proyecto según el stack
      (`package.json`, `app.json`, `pyproject.toml`, `Cargo.toml`, `composer.json`, etc.)
    - **Actualizar el `CHANGELOG`** delegando al subagente `release-notes-writer`: lee
@@ -386,9 +391,8 @@ Inicia un hotfix urgente desde `main`.
 ### Flujo
 
 1. Verificar rama actual y cambios pendientes
-2. Cambiar a `main` y actualizar (`git pull origin main`)
-3. Crear rama `hotfix/<descripcion>` desde `main`
-4. Informar que al terminar se cierra con `/git finish`, que fusiona el hotfix en `main` **y** en `develop`
+2. Seguir el flujo de `start` (pregunta de modo incluida) con base `main`
+3. Informar que al terminar se cierra con `/git finish`, que fusiona el hotfix en `main` **y** en `develop`
 
 ---
 

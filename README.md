@@ -1,6 +1,6 @@
 # Mithor86-2-claude-plugins
 
-![versión](https://img.shields.io/badge/versi%C3%B3n-0.10.2-blue)
+![versión](https://img.shields.io/badge/versi%C3%B3n-0.11.0-blue)
 ![licencia](https://img.shields.io/badge/licencia-MIT-green)
 ![idioma](https://img.shields.io/badge/idioma-ES%20%2F%20EN-orange)
 
@@ -17,7 +17,7 @@ El [ROADMAP](./ROADMAP.md) lista las features candidatas para próximas versione
 - **Skill `branch-name-suggester`** — propone 2-3 nombres de rama en kebab-case con el prefijo GitFlow correcto.
 - **Skill `worktrees`** — una rama, un worktree: crea, lista y limpia worktrees, y reparte tareas independientes en paralelo desde `develop`.
 - **Skill `tiempos`** — registro de tiempos por rama: separa trabajo, pruebas, espera de aprobación, espera del usuario e inactividad, valida los tiempos muertos con evidencia real y guarda una descripción corta de lo hecho.
-- **3 subagentes** (contexto aislado): `feature-doc-writer` (doc de la rama al cerrarla), `commit-message-writer` (mensaje de commit desde el diff) y `release-notes-writer` (CHANGELOG agrupado por tipo Conventional).
+- **3 subagentes** (contexto aislado): `feature-doc-writer` (doc opcional de la rama), `commit-message-writer` (mensaje de commit desde el diff) y `release-notes-writer` (CHANGELOG agrupado por tipo Conventional).
 - **Hooks mecánicos**: `PreToolUse` (bloquea operaciones git peligrosas y avisa cuando no se sigue la política de worktrees), `PostToolUse` (pide el idioma tras `git flow init`), `SessionStart` (estado GitFlow y configuración pendiente) y el registro de tiempos enganchado a `SessionStart`, `UserPromptSubmit`, `Stop`, `PreToolUse`, `PostToolUse`, `PostToolUseFailure`, `Notification` y `SessionEnd`.
 - **Idioma ES/EN configurable** — todo el texto generado (prosa, mensajes de commit, nombres de rama) sale en el idioma elegido.
 - **Rules empotradas** — política de ramas y formato de docs como fuente única de verdad.
@@ -143,7 +143,7 @@ Se configuran con `git config <clave> <valor>` (agregá `--global` para aplicarl
 | --- | --- | --- |
 | `gitflow-es.language` | `es` | Idioma de todo el texto generado |
 | `gitflow-es.scopes` | — | Scopes válidos para Conventional Commits |
-| `gitflow-es.worktreeRoot` | `<padre-del-repo>/<repo>-worktrees` | Dónde se crean los worktrees |
+| `gitflow-es.worktreeRoot` | `<control>/.claude/worktrees` | Dónde se crean los worktrees |
 | `gitflow-es.timeTracking` | `on` | Registro de tiempos por rama |
 | `gitflow-es.timeNotes` | `on` | Descripción del trabajo (prompts + asuntos de commit) |
 | `gitflow-es.evidence` | `on` | Validación de tiempos muertos con `mtime` y commits |
@@ -184,7 +184,7 @@ feat(auth): agregar validación de email en login
 cierra la rama actual
 ```
 
-Genera `docs/<feature>/<YYYY-MM-DD>-<feature>.md` desde el `git log`/`git diff`, lo revisa contigo, cierra en el orden correcto y **verifica** las postcondiciones del merge.
+Te pregunta si quieres el documento de la rama (opcional). Si aceptas, genera `docs/commits/<YYYY-MM-DD>-<feature>.md` desde el `git log`/`git diff`, lo revisa contigo, cierra en el orden correcto y **verifica** las postcondiciones del merge.
 
 ### Preparar un release (`git` + `release-notes-writer`)
 
@@ -220,14 +220,14 @@ Parte desde `main`, crea `hotfix/<descripcion>` y avisa que el cierre va a `main
 
 ## Worktrees
 
-Cada rama de trabajo vive en **su propio worktree**, creado desde `develop` actualizado. El repo principal queda como **worktree de control**: parado en `develop`, sin editar archivos ahí, y es el único lugar donde se cierran ramas.
+Antes de crear una rama, el plugin pregunta cómo trabajar. Con tareas en paralelo, cada una va en **su propio worktree**; con una sola, podés elegir worktree o trabajar en el repo principal. En modo worktree, el repo principal queda como **worktree de control** (en `develop`), donde se cierran las ramas.
 
 ```text
 mi-repo/                         ← worktree de control (develop)
-mi-repo-worktrees/
-├── feature-login-con-google/    ← una rama, un worktree
-├── fix-timeout-api/
-└── chore-actualizar-deps/
+└── .claude/worktrees/           ← ignorada por git
+    ├── feature-login-con-google/
+    ├── fix-timeout-api/
+    └── chore-actualizar-deps/
 ```
 
 `/git start` hace todo el ciclo: actualiza la base en el control, crea rama y worktree en un comando, y te deja trabajando dentro. `/git finish` lo cierra en el orden correcto y **verifica** que haya cerrado de verdad.
@@ -247,8 +247,8 @@ Por eso el hook **bloquea** el primer caso, **avisa** en el segundo y `/git fini
 ### Reglas y excepciones
 
 - **Base:** `develop` para todo, salvo `hotfix/`, que parte de `main` por GitFlow.
-- **Creación:** `git worktree add -b`; `git checkout -b` y `git switch -c` quedan fuera.
-- **Excepción:** si pedís explícitamente trabajar sin worktree o desde otra base, se respeta.
+- **Creación:** con worktree, `git worktree add -b`; sin worktree, `git flow <tipo> start`, o `git switch -c` para `fix`, `refactor` y `chore`. `git checkout -b` queda fuera.
+- **Confirmación y modo:** nada se crea sin preguntar. Sin agentes en paralelo podés elegir trabajar sin worktree.
 - **`git stash` entre worktrees:** el working tree es de cada uno, pero `refs/stash` es global al repo — guardá y restaurá siempre en el mismo worktree.
 - Los avisos se apagan con `git config gitflow-es.worktrees off`.
 
@@ -366,7 +366,7 @@ Mithor86-2-claude-plugins/
 │       └── tests/                      ← suite pytest de hooks y módulos
 ├── docs/
 │   ├── planes/                         ← planes de implementación por requerimiento
-│   └── <feature>/                      ← doc de cierre de cada rama
+│   └── commits/                        ← doc opcional de cada rama
 ├── CHANGELOG.md
 ├── ROADMAP.md                          ← catálogo de features candidatas
 ├── SECURITY.md                         ← política de seguridad

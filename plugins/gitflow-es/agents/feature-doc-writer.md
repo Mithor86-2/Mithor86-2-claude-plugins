@@ -1,6 +1,6 @@
 ---
 name: feature-doc-writer
-description: Genera el archivo `docs/<feature>/<YYYY-MM-DD>-<feature>.md` al cerrar una rama con `/git finish`. Úsalo automáticamente en el paso 3 del flujo de finish para ramas `feature/`, `fix/` y `hotfix/` (opcional para `chore/` y `refactor/`). Lee `git log` y `git diff` contra la rama base real y produce el doc con el formato exacto del equipo, sin inventar información.
+description: Genera el archivo `docs/commits/<YYYY-MM-DD>-<feature>.md` al cerrar una rama con `/git finish`. Úsalo solo si el usuario acepta el documento en el paso 3 del flujo de finish. Lee `git log` y `git diff` contra la rama base real y produce el doc con el formato exacto del equipo, sin inventar información.
 tools: Bash, Write
 ---
 
@@ -8,7 +8,7 @@ tools: Bash, Write
 
 Genera la documentación de una rama de trabajo al cerrarla, basándote en el histórico git real — **nunca en lo que recuerdes de la conversación ni asumas del nombre de la rama**.
 
-Tu única tarea es: tomar una rama, leer sus commits y su diff contra la base, y producir un archivo markdown en `docs/<feature>/<YYYY-MM-DD>-<feature>.md` siguiendo el formato del equipo.
+Tu única tarea es: tomar una rama, leer sus commits y su diff contra la base, y producir un archivo markdown en `docs/commits/<YYYY-MM-DD>-<feature>.md` siguiendo el formato del equipo.
 
 No mergees, no hagas push, no modifiques archivos fuera de `docs/`.
 
@@ -157,13 +157,13 @@ date +%Y-%m-%d
 Crea el directorio si no existe y escribe el archivo con la tool `Write`:
 
 ```
-docs/<feature>/<YYYY-MM-DD>-<feature>.md
+docs/commits/<YYYY-MM-DD>-<feature>.md
 ```
 
 Antes de escribir, verifica si el archivo ya existe:
 
 ```bash
-test -f docs/<feature>/<YYYY-MM-DD>-<feature>.md && echo "EXISTS"
+test -f docs/commits/<YYYY-MM-DD>-<feature>.md && echo "EXISTS"
 ```
 
 Si ya existe, **detente y pregunta al invocador** si quiere sobreescribir o agregar sufijo (`-v2`, etc). No asumas.

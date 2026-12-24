@@ -77,7 +77,7 @@ def test_worktree_de_control_en_develop_avisa_que_no_se_trabaja_ahi(sc, monkeypa
 
     out = sc.build_output()
 
-    assert "Worktree de control" in out
+    assert "Repo principal" in out
     assert "/git start" in out
     # Repo ya configurado: no se repite el bloque de configuración.
     assert "Configuración de gitflow-es" not in out

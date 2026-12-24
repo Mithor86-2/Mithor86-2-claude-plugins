@@ -32,20 +32,45 @@ hotfix/<descripcion-corta-en-kebab-case>
 release/<version>
 ```
 
-## Worktrees (obligatorio)
+## Worktrees
 
-Toda rama de trabajo vive en **su propio worktree**, creado desde `develop`
-actualizado. El worktree principal del repo queda como **worktree de control**:
-parado en `develop`, sin editar archivos ahí, y es el único lugar donde se hacen
-los cierres (`finish`), los merges y los `sync`.
+Antes de crear una rama, Claude **pregunta y espera respuesta**. La pregunta
+confirma el nombre de la rama y el modo de trabajo:
+
+| Situación | Qué hacer |
+|-----------|-----------|
+| Hay agentes, sesiones o tareas en paralelo | Un worktree por tarea. Mostrar ramas y rutas y **pedir confirmación** antes de crearlos |
+| Una sola tarea, sin agentes en paralelo | **Ofrecer las dos opciones**: (a) worktree en `.claude/worktrees/` o (b) sin worktree, en el repo principal. No elegir por el usuario |
+| `git config gitflow-es.worktrees off` | Trabajar sin worktree, sin ofrecerlo (con paralelismo: avisar y preguntar) |
+
+Pedir "empieza la rama" no autoriza a crear un worktree. Si el usuario ya dijo el
+modo ("con worktree", "sin worktree"), no se vuelve a preguntar.
+
+En **modo worktree**, el worktree principal queda como **worktree de control**:
+parado en `develop`, sin editar archivos ahí, y es donde se hacen los cierres
+(`finish`), los merges y los `sync`.
 
 | Concepto | Regla |
 |----------|-------|
-| Ubicación | `<padre-del-repo>/<repo>-worktrees/<tipo>-<slug>/` (configurable con `git config gitflow-es.worktreeRoot`) |
+| Ubicación | `<control>/.claude/worktrees/<tipo>-<slug>/`, ignorada por git (configurable con `git config gitflow-es.worktreeRoot`) |
 | Base | `develop` para `feature`, `fix`, `refactor`, `chore` y `release`; `main` solo para `hotfix` (excepción estructural de GitFlow) |
 | Creación | `git worktree add -b <tipo>/<slug> <ruta> <base>` — un solo comando crea rama y worktree |
 | Cierre | Desde el worktree de control y **después** de `git worktree remove <ruta>` |
-| Excepción | Si el usuario pide explícitamente trabajar sin worktree ("sin worktree", "en el repo principal") o desde otra base ("desde main", "desde `<rama>`"), se respeta y se deja constancia |
+| Otra base | Solo si el usuario la pide ("desde main", "desde `<rama>`"); se deja constancia |
+
+### Preparar la raíz (antes del primer worktree)
+
+```bash
+CONTROL="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
+mkdir -p "$CONTROL/.claude/worktrees"
+git -C "$CONTROL" check-ignore -q .claude/worktrees/_probe || \
+  printf '\n.claude/worktrees/\n' >> "$CONTROL/.gitignore"
+```
+
+Se ignora solo `.claude/worktrees/`, no `.claude/` completo. El hook
+`safety-check` lo verifica en cada `git worktree add`: si la carpeta no está
+ignorada la agrega a `.gitignore`, y bloquea si no puede. Si `.gitignore`
+cambió, avisar y pedir confirmación para commitearlo antes del finish.
 
 ### Ciclo completo
 
@@ -192,7 +217,7 @@ el scope o usa el más cercano y deja una nota.
    ```
 4. **Preguntar el tipo de cambio** — solo si el usuario NO lo indicó ya en su mensaje
 5. **Proponer el nombre de la rama** y confirmar con el usuario
-6. **Crear la rama y su worktree** solo después de confirmación — `git worktree add -b <tipo>/<slug> <ruta> <base>` (modo worktree, default) o el comando git-flow correspondiente si el usuario pidió trabajar sin worktree
+6. **Crear la rama y su worktree** solo después de confirmación — `git worktree add -b <tipo>/<slug> <ruta> <base>` (modo worktree) o el comando del "Modo sin worktree", según lo que el usuario eligió
 7. Realizar los cambios en archivos
 8. Proponer mensaje de commit siguiendo Conventional Commits y pedir confirmación
 9. _(Opcional)_ Si el proyecto cuenta con un comando o script de pruebas, puedes sugerirle al usuario ejecutarlo antes del finish. Si el proyecto no tiene pruebas automatizadas o el usuario prefiere omitirlas, continuar al siguiente paso sin bloquear.
@@ -211,7 +236,7 @@ Si un `finish` falla por conflictos de merge:
 > Claude **nunca debe modificar archivos** sin haber definido y confirmado la rama de trabajo.
 > Claude **nunca debe commitear directamente** en `main`. En `develop` solo si el usuario lo solicita **explícitamente** (ver excepción abajo).
 > Claude **debe crear la rama git al inicio de cada fase** — antes de tocar cualquier archivo.
-> Claude **crea las ramas con `git worktree add -b`** (modo worktree) o con `git flow <tipo> start` (modo sin worktree, solo si el usuario lo pidió). `git checkout -b` y `git switch -c` quedan prohibidos en ambos modos.
+> Claude **pregunta antes de crear una rama o un worktree** y usa el modo que el usuario elija. `git checkout -b` queda prohibido; `git switch -c` solo se usa en modo sin worktree para `fix`, `refactor` y `chore`.
 > Claude **debe cerrar con comandos git-flow** para los tipos soportados — nunca merge manual cuando hay equivalente git-flow — y **verificar el resultado**, porque `git flow finish` reporta éxito aunque no haya mergeado.
 > Claude **siempre debe actualizar la rama base desde el worktree de control** antes de crear cualquier rama nueva, incluso con git-flow nativo.
 
@@ -275,9 +300,16 @@ git merge --no-ff fix/<nombre> && git branch -d fix/<nombre>
 > manual **no lleva `git checkout develop`**: ese checkout fallaría si `develop`
 > estuviera ocupado por otro worktree.
 
-### Modo sin worktree (solo si el usuario lo pide)
+### Modo sin worktree (cuando el usuario lo elige)
+
+Solo sin agentes en paralelo. La rama se crea y se trabaja en el repo principal.
 
 ```bash
-git flow feature start <nombre>     # crea y hace checkout en el worktree actual
-git flow feature finish <nombre>    # verificar postcondiciones igual
+git pull --ff-only origin develop                 # parado en develop (main si es hotfix)
+git flow feature start <nombre>                   # igual para hotfix y release
+git switch -c fix/<nombre> develop                # fix, refactor, chore (sin git-flow nativo)
+
+# finish: no hay worktree que remover
+git flow feature finish <nombre>                  # verificar postcondiciones igual
+git switch develop && git merge --no-ff fix/<nombre> && git branch -d fix/<nombre>
 ```
