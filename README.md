@@ -86,9 +86,18 @@ Abre Claude Code en un repo git cualquiera. Al iniciar deberías ver un bloque `
 
 ### Actualizar
 
-```text
-/plugin marketplace update Mithor86-2
-/reload-plugins
+Si el plugin está instalado con alcance **usuario**, lo actualizas una sola vez en tu equipo y aplica a todos tus proyectos. Cada compañero hace lo mismo en el suyo.
+
+```bash
+claude plugin marketplace update Mithor86-2
+claude plugin update gitflow-es@Mithor86-2
+claude plugin list
+```
+
+Después reinicia las sesiones de Claude Code que tengas abiertas. En `claude plugin list`, revisa que diga `Scope: user` y la versión nueva. Si aparece `Scope: project` en algún proyecto, esa instalación se actualiza desde su carpeta:
+
+```bash
+claude plugin update gitflow-es@Mithor86-2 --scope project
 ```
 
 Si hay cambios incompatibles o no se recargan:
